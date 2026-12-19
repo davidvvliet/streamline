@@ -165,8 +165,9 @@ enum Paster {
 
 /// Two triggers, both always active:
 ///   fn               tap twice to start hands-free, tap once to stop; or hold to talk, release to finish
-///   control + option tap together to start, tap again to stop; or hold to talk, release to finish
+///   fn + control     tap together to start, tap again to stop; or hold to talk, release to finish
 /// Esc cancels. Pressing any other key during a hold cancels it, so shortcuts like fn+arrow are unaffected.
+/// Adding control while fn is down marks the fn press as not clean, so the two triggers do not fight.
 final class Hotkey {
     var isRecording: () -> Bool = { false }
     var onStart: () -> Void = {}
@@ -224,7 +225,7 @@ final class Hotkey {
 
     private func handleChord(_ e: NSEvent) {
         let held = e.modifierFlags.intersection([.command, .option, .control, .shift, .function])
-        if held == [.control, .option] {
+        if held == [.function, .control] {
             guard !chordDown else { return }
             chordDown = true
             chordArmed = true
@@ -249,7 +250,7 @@ final class Hotkey {
                     if isRecording() { onStop() } else { onStart() }
                 }
                 chordArmed = false
-            } else if !held.isSubset(of: [.control, .option]) {
+            } else if !held.isSubset(of: [.function, .control]) {
                 chordArmed = false
             }
         }

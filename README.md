@@ -26,7 +26,7 @@ A ten-second clip transcribes in well under a tenth of a second on an M4.
 
 - Global triggers, both always active:
   - **fn**: tap twice to start hands-free and tap once to stop, or hold to talk and release to finish.
-  - **Control + Option**: tap together to start and again to stop, or hold to talk and release to finish.
+  - **fn + Control**: tap together to start and again to stop, or hold to talk and release to finish.
   - Esc cancels a recording.
 - On-device transcription with Parakeet TDT 0.6b v2 (English), run through Core ML by [FluidAudio](https://github.com/FluidInference/FluidAudio).
 - Filler-word removal and a custom dictionary ("when I say X, write Y").
