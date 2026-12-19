@@ -1,0 +1,19 @@
+#!/bin/bash
+# Builds Streamline.app into ./build. Pass "install" to also copy it to /Applications.
+set -euo pipefail
+cd "$(dirname "$0")"
+swift build -c release
+BIN=.build/release
+APP=build/Streamline.app
+rm -rf "$APP"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+cp "$BIN/Streamline" "$APP/Contents/MacOS/Streamline"
+cp Info.plist "$APP/Contents/Info.plist"
+for b in "$BIN"/*.bundle; do [ -e "$b" ] && cp -R "$b" "$APP/Contents/Resources/"; done
+codesign --force --deep --sign - "$APP"
+echo "Built $APP"
+if [ "${1:-}" = "install" ]; then
+    rm -rf /Applications/Streamline.app
+    cp -R "$APP" /Applications/Streamline.app
+    echo "Installed /Applications/Streamline.app"
+fi
