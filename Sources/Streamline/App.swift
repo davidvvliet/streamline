@@ -65,8 +65,13 @@ final class Pill {
         if case .recording = mode { state.levels = [Float](repeating: 0, count: state.levels.count) }
         let mouse = NSEvent.mouseLocation
         let screen = NSScreen.screens.first { $0.frame.contains(mouse) } ?? NSScreen.main
-        if let frame = screen?.visibleFrame {
-            panel.setFrameOrigin(NSPoint(x: frame.midX - 90, y: frame.maxY - 26 - 4))
+        if let screen {
+            // Sit just below the menu bar. In a full-screen space the menu bar is hidden and
+            // visibleFrame reaches the top edge, which would put the pill behind the notch,
+            // so always clear the notch and menu-bar height.
+            let frame = screen.frame
+            let top = max(screen.safeAreaInsets.top, NSStatusBar.system.thickness, frame.maxY - screen.visibleFrame.maxY)
+            panel.setFrameOrigin(NSPoint(x: frame.midX - 90, y: frame.maxY - top - 26 - 4))
         }
         panel.orderFrontRegardless()
         if let hideAfter {
