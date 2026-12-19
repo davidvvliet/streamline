@@ -1,6 +1,26 @@
-# Streamline
+<p align="center">
+  <img src="docs/icon.png" width="128" alt="Streamline icon">
+</p>
 
-Local voice dictation for macOS. Press a hotkey, speak, and the text is pasted into whatever app you are in. Speech is transcribed on your Mac by NVIDIA's Parakeet model; no audio or text leaves the machine.
+<h1 align="center">Streamline</h1>
+
+<p align="center">
+  Local voice dictation for macOS. Hold a key, speak, and the text appears in whatever app you are in.
+</p>
+
+![The Streamline dashboard: an isometric chart of words per day, four stats, and dictation history](docs/dashboard.png)
+
+Speech is transcribed on your Mac by NVIDIA's Parakeet model. No audio or text leaves the machine, there is no account, and it works offline.
+
+## How it works
+
+```
+ hold fn ──▶ microphone ──▶ Parakeet (on-device) ──▶ cleanup ──▶ pasted at your cursor
+                                                        │
+                                                        └──▶ history and stats (local SQLite)
+```
+
+A ten-second clip transcribes in well under a tenth of a second on an M4.
 
 ## Features
 

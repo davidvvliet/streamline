@@ -41,6 +41,7 @@ final class AppState: ObservableObject {
 struct DashboardView: View {
     @ObservedObject var store: Store
     @ObservedObject var state: AppState
+    var scrolls = true
     @State private var tab = 0
 
     var body: some View {
@@ -50,7 +51,7 @@ struct DashboardView: View {
             stats
             tabs
             Rectangle().fill(Theme.line).frame(height: 1)
-            if tab == 0 { HistoryList(store: store, triggerLabel: state.triggerLabel) } else { DictionaryList(store: store) }
+            if tab == 0 { HistoryList(store: store, triggerLabel: state.triggerLabel, scrolls: scrolls) } else { DictionaryList(store: store) }
         }
         .frame(minWidth: 780, minHeight: 760)
         .background(Theme.bg)
@@ -162,7 +163,8 @@ struct DashboardView: View {
 
 struct HistoryList: View {
     @ObservedObject var store: Store
-    var triggerLabel = "fn fn"
+    var triggerLabel = "fn"
+    var scrolls = true
     @State private var copied: Int64?
 
     private static let time: DateFormatter = {
@@ -180,14 +182,25 @@ struct HistoryList: View {
             }
             .frame(maxWidth: .infinity)
         } else {
-            ScrollView {
-                LazyVStack(spacing: 0) {
-                    ForEach(store.dictations.prefix(300)) { d in
-                        row(d)
-                        Rectangle().fill(Theme.line.opacity(0.6)).frame(height: 1)
-                    }
+            if scrolls {
+                ScrollView {
+                    LazyVStack(spacing: 0) { rows(300) }
+                }
+            } else {
+                // Static layout for image rendering, which cannot draw scroll views.
+                VStack(spacing: 0) {
+                    rows(5)
+                    Spacer(minLength: 0)
                 }
             }
+        }
+    }
+
+    @ViewBuilder
+    private func rows(_ limit: Int) -> some View {
+        ForEach(store.dictations.prefix(limit)) { d in
+            row(d)
+            Rectangle().fill(Theme.line.opacity(0.6)).frame(height: 1)
         }
     }
 

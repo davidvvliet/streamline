@@ -37,13 +37,15 @@ if let i = arguments.firstIndex(of: "--transcribe"), i + 1 < arguments.count {
             "Can you check whether the training run finished overnight and send me the reward curve?",
             "Thanks for the quick turnaround. I'll look at the numbers tonight and reply tomorrow morning.",
             "Add a note that the dashboard should stay simple, with only the four stats at the top.",
+            "Sounds good, see you at ten.",
+            "The second paragraph is too long. Split it after the sentence about latency, and cut the part where we repeat the benchmark numbers, since the table already covers them.",
+            "Remind me to renew the domain before the end of the month.",
         ]
         let perDay = [3, 5, 2, 0, 6, 8, 4, 7, 1, 5, 9, 6, 4, 7]
         for (offset, count) in perDay.enumerated() {
             let day = Calendar.current.date(byAdding: .day, value: offset - (perDay.count - 1), to: Date())!
             for k in 0..<count {
-                let text = Array(repeating: samples[(k + offset) % samples.count], count: 1 + (k + offset) % 3)
-                    .joined(separator: " ")
+                let text = samples[(k * 3 + offset) % samples.count]
                 let words = Double(Cleaner.wordCount(text))
                 store.add(text: text, duration: words / (2.2 + Double(k % 3) * 0.2),
                           app: "Notes", date: day.addingTimeInterval(Double(-k * 900)))
@@ -53,7 +55,7 @@ if let i = arguments.firstIndex(of: "--transcribe"), i + 1 < arguments.count {
         state.model = .ready
         state.accessibility = true
         state.microphone = true
-        let view = DashboardView(store: store, state: state).frame(width: 860, height: 800)
+        let view = DashboardView(store: store, state: state, scrolls: false).frame(width: 860, height: 800)
         let renderer = ImageRenderer(content: view)
         renderer.scale = 2
         if let image = renderer.nsImage, let tiff = image.tiffRepresentation,
