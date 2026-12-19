@@ -4,7 +4,10 @@ Local voice dictation for macOS. Press a hotkey, speak, and the text is pasted i
 
 ## Features
 
-- Global trigger: tap Control + Option, or tap fn twice (switch in the menu-bar menu). Tap again to stop, Esc to cancel.
+- Global triggers, both always active:
+  - **fn**: tap twice to start hands-free and tap once to stop, or hold to talk and release to finish.
+  - **Control + Option**: tap together to start and again to stop, or hold to talk and release to finish.
+  - Esc cancels a recording.
 - On-device transcription with Parakeet TDT 0.6b v2 (English), run through Core ML by [FluidAudio](https://github.com/FluidInference/FluidAudio).
 - Filler-word removal and a custom dictionary ("when I say X, write Y").
 - Dashboard with total words, average words per minute, day streak, a 14-day chart and history.
@@ -31,9 +34,9 @@ Streamline asks for two permissions on first launch:
 - **Microphone**, to record while you dictate.
 - **Accessibility**, to see the global hotkey and to paste into other apps.
 
-The app is ad-hoc signed, so macOS treats every rebuild as a new app: after rebuilding, remove and re-add Streamline under System Settings → Privacy & Security → Accessibility.
+The app is ad-hoc signed, so macOS treats every rebuild as a new app: after rebuilding, switch Streamline back on under System Settings → Privacy & Security → Accessibility (`./build.sh install` clears the stale entry so macOS asks again).
 
-To use fn twice as the trigger, set System Settings → Keyboard → "Press 🌐 key to" to "Do Nothing".
+For the fn trigger, set System Settings → Keyboard → "Press 🌐 key to" to "Do Nothing".
 
 ## Licence
 

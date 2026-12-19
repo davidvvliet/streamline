@@ -102,15 +102,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var startedAt = Date()
     private var targetApp = ""
     private var permissionTimer: Timer?
-    private var triggerItems: [NSMenuItem] = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        if let saved = UserDefaults.standard.string(forKey: "trigger"), let t = Hotkey.Trigger(rawValue: saved) {
-            state.trigger = t
-        }
         buildMenus()
 
-        hotkey.trigger = state.trigger
         hotkey.isRecording = { [weak self] in self?.state.recording ?? false }
         hotkey.onStart = { [weak self] in self?.start() }
         hotkey.onStop = { [weak self] in self?.stop() }
@@ -172,14 +167,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         targetApp = NSWorkspace.shared.frontmostApplication?.localizedName ?? ""
         state.recording = true
         pill.show(.recording)
-        statusItem.button?.image = NSImage(systemSymbolName: "waveform.circle.fill", accessibilityDescription: "Streamline")
+        statusItem.button?.image = NSImage(systemSymbolName: "asterisk.circle.fill", accessibilityDescription: "Streamline")
     }
 
     private func stop() {
         guard state.recording else { return }
         let samples = recorder.stop()
         state.recording = false
-        statusItem.button?.image = NSImage(systemSymbolName: "waveform", accessibilityDescription: "Streamline")
+        statusItem.button?.image = NSImage(systemSymbolName: "asterisk", accessibilityDescription: "Streamline")
         let duration = Double(samples.count) / 16_000
         guard duration > 0.3 else { pill.hide(); return }
         pill.show(.transcribing)
@@ -213,7 +208,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard state.recording else { return }
         recorder.stop()
         state.recording = false
-        statusItem.button?.image = NSImage(systemSymbolName: "waveform", accessibilityDescription: "Streamline")
+        statusItem.button?.image = NSImage(systemSymbolName: "asterisk", accessibilityDescription: "Streamline")
         pill.show(.message("Cancelled"), hideAfter: 0.9)
     }
 
@@ -221,17 +216,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func buildMenus() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        statusItem.button?.image = NSImage(systemSymbolName: "waveform", accessibilityDescription: "Streamline")
+        statusItem.button?.image = NSImage(systemSymbolName: "asterisk", accessibilityDescription: "Streamline")
         let menu = NSMenu()
         menu.addItem(withTitle: "Open Dashboard", action: #selector(showDashboard), keyEquivalent: "d").target = self
-        menu.addItem(.separator())
-        let chord = menu.addItem(withTitle: "Trigger: Control + Option", action: #selector(useChord), keyEquivalent: "")
-        chord.target = self
-        chord.state = state.trigger == .controlOption ? .on : .off
-        let fn = menu.addItem(withTitle: "Trigger: fn twice", action: #selector(useFn), keyEquivalent: "")
-        fn.target = self
-        fn.state = state.trigger == .doubleFn ? .on : .off
-        triggerItems = [chord, fn]
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit Streamline", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         statusItem.menu = menu
@@ -253,17 +240,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         editItem.submenu = edit
         main.addItem(editItem)
         NSApp.mainMenu = main
-    }
-
-    @objc private func useChord() { setTrigger(.controlOption) }
-    @objc private func useFn() { setTrigger(.doubleFn) }
-
-    private func setTrigger(_ trigger: Hotkey.Trigger) {
-        state.trigger = trigger
-        hotkey.trigger = trigger
-        UserDefaults.standard.set(trigger.rawValue, forKey: "trigger")
-        triggerItems.first?.state = trigger == .controlOption ? .on : .off
-        triggerItems.last?.state = trigger == .doubleFn ? .on : .off
     }
 
     @objc func showDashboard() {

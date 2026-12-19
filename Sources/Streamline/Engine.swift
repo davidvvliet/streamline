@@ -161,27 +161,34 @@ enum Paster {
     }
 }
 
-// MARK: - Global trigger
+// MARK: - Global triggers
 
+/// Two triggers, both always active:
+///   fn               tap twice to start hands-free, tap once to stop; or hold to talk, release to finish
+///   control + option tap together to start, tap again to stop; or hold to talk, release to finish
+/// Esc cancels. Pressing any other key during a hold cancels it, so shortcuts like fn+arrow are unaffected.
 final class Hotkey {
-    enum Trigger: String { case controlOption, doubleFn }
-
-    var trigger: Trigger = .controlOption
     var isRecording: () -> Bool = { false }
     var onStart: () -> Void = {}
     var onStop: () -> Void = {}
     var onCancel: () -> Void = {}
 
     private var monitors: [Any] = []
-    // double-fn state
+    private let holdDelay: TimeInterval = 0.3
+
     private var fnDown = false
-    private var clean = false
-    private var ignoreRelease = false
-    private var downAt: TimeInterval = 0
+    private var fnClean = false
+    private var fnIgnoreRelease = false
+    private var fnHold = false
+    private var fnDownAt: TimeInterval = 0
+    private var fnGeneration = 0
     private var lastTap: TimeInterval = 0
-    // chord state
-    private var chordAt: TimeInterval = 0
+
+    private var chordDown = false
     private var chordArmed = false
+    private var chordHold = false
+    private var chordAt: TimeInterval = 0
+    private var chordGeneration = 0
 
     func install() {
         monitors.forEach(NSEvent.removeMonitor)
@@ -197,59 +204,103 @@ final class Hotkey {
 
     private func handle(_ e: NSEvent) {
         if e.type == .keyDown {
-            if e.keyCode == 53, isRecording() { onCancel() }  // esc
-            clean = false
+            if fnHold || chordHold {
+                // The modifier was being held for a shortcut, not for dictation.
+                fnHold = false
+                chordHold = false
+                fnIgnoreRelease = true
+                onCancel()
+            } else if e.keyCode == 53, isRecording() {  // esc
+                onCancel()
+            }
+            fnClean = false
             lastTap = 0
             chordArmed = false
             return
         }
-        switch trigger {
-        case .controlOption: handleChord(e)
-        case .doubleFn: handleFn(e)
-        }
+        handleChord(e)
+        handleFn(e)
     }
 
-    /// Control + Option pressed together and released, with no other key in between.
     private func handleChord(_ e: NSEvent) {
         let held = e.modifierFlags.intersection([.command, .option, .control, .shift, .function])
         if held == [.control, .option] {
+            guard !chordDown else { return }
+            chordDown = true
             chordArmed = true
             chordAt = e.timestamp
-        } else if held.isEmpty {
-            if chordArmed, e.timestamp - chordAt < 0.8 {
-                if isRecording() { onStop() } else { onStart() }
+            guard !isRecording() else { return }
+            chordGeneration += 1
+            let generation = chordGeneration
+            DispatchQueue.main.asyncAfter(deadline: .now() + holdDelay) { [weak self] in
+                guard let self, generation == self.chordGeneration, self.chordDown, self.chordArmed,
+                      !self.isRecording() else { return }
+                self.chordHold = true
+                self.onStart()
             }
-            chordArmed = false
-        } else if !held.isSubset(of: [.control, .option]) {
-            chordArmed = false
+        } else {
+            chordDown = false
+            if chordHold {
+                chordHold = false
+                chordArmed = false
+                onStop()
+            } else if held.isEmpty {
+                if chordArmed, e.timestamp - chordAt < 0.8 {
+                    if isRecording() { onStop() } else { onStart() }
+                }
+                chordArmed = false
+            } else if !held.isSubset(of: [.control, .option]) {
+                chordArmed = false
+            }
         }
     }
 
-    /// fn tapped twice starts; one more tap stops.
     private func handleFn(_ e: NSEvent) {
         let now = e.timestamp
         guard e.keyCode == 63 else {  // some other modifier key
-            clean = false
+            fnClean = false
             lastTap = 0
             return
         }
         let others: NSEvent.ModifierFlags = [.command, .option, .control, .shift]
         if e.modifierFlags.contains(.function) {
             fnDown = true
-            downAt = now
-            clean = e.modifierFlags.intersection(others).isEmpty
-            ignoreRelease = false
-            // Second press of a double-tap: start straight away.
-            if clean, !isRecording(), now - lastTap < 0.5 {
+            fnDownAt = now
+            fnClean = e.modifierFlags.intersection(others).isEmpty
+            fnIgnoreRelease = false
+            fnHold = false
+            guard fnClean, !isRecording() else { return }
+            if now - lastTap < 0.5 {
+                // Second press of a double-tap: start hands-free straight away.
                 lastTap = 0
-                ignoreRelease = true
+                fnIgnoreRelease = true
                 onStart()
+                return
+            }
+            fnGeneration += 1
+            let generation = fnGeneration
+            DispatchQueue.main.asyncAfter(deadline: .now() + holdDelay) { [weak self] in
+                guard let self, generation == self.fnGeneration, self.fnDown, self.fnClean,
+                      !self.isRecording() else { return }
+                self.fnHold = true
+                self.lastTap = 0
+                self.onStart()
             }
         } else if fnDown {
             fnDown = false
-            if ignoreRelease { return }
-            guard clean, now - downAt < 0.4 else { lastTap = 0; return }
-            if isRecording() { lastTap = 0; onStop() } else { lastTap = now }
+            if fnHold {
+                fnHold = false
+                onStop()
+                return
+            }
+            if fnIgnoreRelease { return }
+            guard fnClean else { lastTap = 0; return }
+            if isRecording() {
+                lastTap = 0
+                onStop()
+            } else {
+                lastTap = now - fnDownAt < 0.4 ? now : 0
+            }
         }
     }
 }

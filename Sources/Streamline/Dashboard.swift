@@ -35,8 +35,7 @@ final class AppState: ObservableObject {
     @Published var accessibility = false
     @Published var microphone = false
     @Published var recording = false
-    @Published var trigger: Hotkey.Trigger = .controlOption
-    var triggerLabel: String { trigger == .doubleFn ? "fn fn" : "ctrl + opt" }
+    let triggerLabel = "fn"
 }
 
 struct DashboardView: View {
