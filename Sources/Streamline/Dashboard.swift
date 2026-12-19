@@ -51,7 +51,7 @@ struct DashboardView: View {
             stats
             tabs
             Rectangle().fill(Theme.line).frame(height: 1)
-            if tab == 0 { DictionaryList(store: store) } else { HistoryList(store: store, triggerLabel: state.triggerLabel) }
+            if tab == 0 { HistoryList(store: store, triggerLabel: state.triggerLabel) } else { DictionaryList(store: store) }
         }
         .frame(minWidth: 780, minHeight: 760)
         .background(Theme.bg)
@@ -142,8 +142,8 @@ struct DashboardView: View {
 
     private var tabs: some View {
         HStack(spacing: 24) {
-            tabButton("Dictionary", 0)
-            tabButton("History", 1)
+            tabButton("History", 0)
+            tabButton("Dictionary", 1)
             Spacer()
         }
         .padding(.horizontal, 28)
