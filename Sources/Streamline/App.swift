@@ -193,9 +193,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     pill.show(.message("No speech heard"), hideAfter: 1.4)
                     return
                 }
-                Paster.paste(text + " ")
                 store.add(text: text, duration: duration, app: app)
-                pill.hide()
+                if AXIsProcessTrusted() {
+                    Paster.paste(text + " ")
+                    pill.hide()
+                } else {
+                    // macOS blocks the simulated paste without Accessibility access.
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(text, forType: .string)
+                    pill.show(.message("Copied · no paste access"), hideAfter: 3)
+                }
             } catch {
                 pill.show(.message("Transcription failed"), hideAfter: 2)
             }

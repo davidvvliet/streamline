@@ -13,7 +13,11 @@ for b in "$BIN"/*.bundle; do [ -e "$b" ] && cp -R "$b" "$APP/Contents/Resources/
 codesign --force --deep --sign - "$APP"
 echo "Built $APP"
 if [ "${1:-}" = "install" ]; then
+    pkill -f "/Applications/Streamline.app/Contents/MacOS/Streamline" || true
     rm -rf /Applications/Streamline.app
     cp -R "$APP" /Applications/Streamline.app
+    # The app is ad-hoc signed, so a rebuild invalidates the old Accessibility grant.
+    # Clearing it makes macOS ask again on next launch instead of failing silently.
+    tccutil reset Accessibility local.streamline.app >/dev/null || true
     echo "Installed /Applications/Streamline.app"
 fi
