@@ -8,35 +8,35 @@ import SwiftUI
 final class PillState: ObservableObject {
     enum Mode { case recording, transcribing, message(String) }
     @Published var mode: Mode = .recording
-    @Published var levels = [Float](repeating: 0, count: 14)
+    @Published var levels = [Float](repeating: 0, count: 10)
 }
 
 struct PillView: View {
     @ObservedObject var state: PillState
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 6) {
             switch state.mode {
             case .recording:
-                Circle().fill(Theme.green).frame(width: 6, height: 6)
-                HStack(spacing: 2.5) {
+                Circle().fill(Theme.green).frame(width: 4, height: 4)
+                HStack(spacing: 2) {
                     ForEach(Array(state.levels.enumerated()), id: \.offset) { _, level in
                         Rectangle().fill(Theme.green)
-                            .frame(width: 2, height: 3 + CGFloat(level) * 15)
+                            .frame(width: 1.5, height: 2 + CGFloat(level) * 9)
                     }
                 }
-                .frame(height: 18)
+                .frame(height: 11)
             case .transcribing:
-                Mono("Transcribing", size: 10)
+                Mono("Transcribing", size: 8.5)
             case .message(let text):
-                Mono(text, size: 10, color: Theme.muted)
+                Mono(text, size: 8.5, color: Theme.muted)
             }
         }
-        .padding(.horizontal, 14)
-        .frame(height: 32)
+        .padding(.horizontal, 8)
+        .frame(height: 20)
         .background(Theme.bg)
         .overlay(Rectangle().stroke(Theme.ink.opacity(0.55), lineWidth: 1))
-        .frame(width: 220, height: 44)
+        .frame(width: 180, height: 26)
     }
 }
 
@@ -48,7 +48,7 @@ final class Pill {
 
     init() {
         panel = NSPanel(
-            contentRect: NSRect(x: 0, y: 0, width: 220, height: 44),
+            contentRect: NSRect(x: 0, y: 0, width: 180, height: 26),
             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isOpaque = false
         panel.backgroundColor = .clear
@@ -66,7 +66,7 @@ final class Pill {
         let mouse = NSEvent.mouseLocation
         let screen = NSScreen.screens.first { $0.frame.contains(mouse) } ?? NSScreen.main
         if let frame = screen?.visibleFrame {
-            panel.setFrameOrigin(NSPoint(x: frame.midX - 110, y: frame.maxY - 44 - 6))
+            panel.setFrameOrigin(NSPoint(x: frame.midX - 90, y: frame.maxY - 26 - 4))
         }
         panel.orderFrontRegardless()
         if let hideAfter {

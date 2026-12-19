@@ -65,9 +65,6 @@ struct DashboardView: View {
             if !state.microphone {
                 permission("Microphone access needed", pane: "Privacy_Microphone")
             }
-            if !state.accessibility {
-                permission("Accessibility access needed", pane: "Privacy_Accessibility")
-            }
             HStack(spacing: 7) {
                 Circle().fill(state.model == .ready ? Theme.green : Theme.muted).frame(width: 6, height: 6)
                 Mono(modelLabel, color: Theme.ink)
