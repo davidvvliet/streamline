@@ -14,16 +14,14 @@ final class PillState: ObservableObject {
 struct PillView: View {
     @ObservedObject var state: PillState
 
-    static let green = Color(red: 0, green: 1, blue: 0)
-
     var body: some View {
         HStack(spacing: 6) {
             switch state.mode {
             case .recording:
-                Circle().fill(PillView.green).frame(width: 4, height: 4)
+                Circle().fill(Theme.green).frame(width: 4, height: 4)
                 HStack(spacing: 2) {
                     ForEach(Array(state.levels.enumerated()), id: \.offset) { _, level in
-                        Rectangle().fill(PillView.green)
+                        Rectangle().fill(Theme.green)
                             .frame(width: 1.5, height: 2 + CGFloat(level) * 9)
                     }
                 }
@@ -38,7 +36,7 @@ struct PillView: View {
         .frame(height: 20)
         // Solid black with a green outline so it stands out over dark title and tab bars.
         .background(Color.black)
-        .overlay(Rectangle().stroke(PillView.green, lineWidth: 1))
+        .overlay(Rectangle().stroke(Theme.green, lineWidth: 1))
         .frame(width: 180, height: 26)
     }
 }

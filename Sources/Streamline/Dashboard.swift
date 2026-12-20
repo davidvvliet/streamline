@@ -7,8 +7,8 @@ enum Theme {
     static let grid = Color(red: 0.115, green: 0.12, blue: 0.115)
     static let ink = Color(red: 0.84, green: 0.84, blue: 0.82)
     static let muted = Color(red: 0.42, green: 0.425, blue: 0.41)
-    static let green = Color(red: 0.44, green: 0.75, blue: 0.46)
-    static let greenFill = Color(red: 0.16, green: 0.34, blue: 0.18)
+    static let green = Color(red: 0, green: 1, blue: 0)
+    static let greenFill = Color(red: 0, green: 0.36, blue: 0)
 }
 
 struct Mono: View {
@@ -357,8 +357,8 @@ struct IsoChart: View {
                 let x = CGFloat(i)
                 if i == values.count - 1 {
                     box(x + 0.2, x + 0.8, 0.2, 0.8, 0, h,
-                        top: Color(red: 0.21, green: 0.44, blue: 0.23), left: Theme.greenFill,
-                        right: Color(red: 0.12, green: 0.26, blue: 0.14),
+                        top: Color(red: 0, green: 0.5, blue: 0), left: Theme.greenFill,
+                        right: Color(red: 0, green: 0.24, blue: 0),
                         stroke: Theme.green)
                 } else {
                     box(x + 0.2, x + 0.8, 0.2, 0.8, 0, h,
