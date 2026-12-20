@@ -29,13 +29,14 @@ struct PillView: View {
             case .transcribing:
                 Mono("Transcribing", size: 8.5)
             case .message(let text):
-                Mono(text, size: 8.5, color: Theme.muted)
+                Mono(text, size: 8.5, color: Theme.ink)
             }
         }
         .padding(.horizontal, 8)
         .frame(height: 20)
-        .background(Theme.bg)
-        .overlay(Rectangle().stroke(Theme.ink.opacity(0.55), lineWidth: 1))
+        // Solid black with a green outline so it stands out over dark title and tab bars.
+        .background(Color.black)
+        .overlay(Rectangle().stroke(Theme.green, lineWidth: 1))
         .frame(width: 180, height: 26)
     }
 }
