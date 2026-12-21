@@ -129,6 +129,50 @@ enum Cleaner {
 // MARK: - Insert text into the focused app
 
 enum Paster {
+    /// Press a key in the focused app, as if typed, with at most one modifier held.
+    ///
+    /// The modifier is pressed and released as a real key around the letter. Posting only a
+    /// letter that is flagged "Command" or "Control" leaves the system believing that modifier is
+    /// still down, and it then bleeds into the next simulated key: a plain Return arrived as
+    /// Command-Return (iTerm's full-screen toggle) and later as Control-Return.
+    static func press(_ key: CGKeyCode, modifier: Modifier? = nil) {
+        let source = CGEventSource(stateID: .privateState)
+        func post(_ code: CGKeyCode, down: Bool, flags: CGEventFlags) {
+            let event = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: down)
+            event?.flags = flags
+            event?.post(tap: .cghidEventTap)
+        }
+        let held = modifier?.flag ?? []
+        if let modifier { post(modifier.key, down: true, flags: held) }
+        post(key, down: true, flags: held)
+        post(key, down: false, flags: held)
+        if let modifier { post(modifier.key, down: false, flags: []) }
+        log("key \(key) \(modifier.map { "\($0)" } ?? "plain")")
+    }
+
+    enum Modifier {
+        case command, control
+        var key: CGKeyCode { self == .command ? 55 : 59 }
+        var flag: CGEventFlags { self == .command ? .maskCommand : .maskControl }
+    }
+
+    /// Press Return in the focused app, as if typed.
+    static func pressReturn() { press(36) }
+
+    /// A short trail of what was sent, for working out what a button did: ~/Library/Logs/Streamline-keys.log
+    static func log(_ line: String) {
+        let url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Streamline-keys.log")
+        let front = NSWorkspace.shared.frontmostApplication?.localizedName ?? "?"
+        let text = "\(ISO8601DateFormatter().string(from: Date())) \(line) -> \(front)\n"
+        if let handle = try? FileHandle(forWritingTo: url) {
+            handle.seekToEndOfFile()
+            handle.write(Data(text.utf8))
+            try? handle.close()
+        } else {
+            try? Data(text.utf8).write(to: url)
+        }
+    }
+
     static func paste(_ text: String) {
         let pb = NSPasteboard.general
         let saved: [[(NSPasteboard.PasteboardType, Data)]] = (pb.pasteboardItems ?? []).map { item in
@@ -138,14 +182,7 @@ enum Paster {
         pb.setString(text, forType: .string)
         let mine = pb.changeCount
 
-        let source = CGEventSource(stateID: .combinedSessionState)
-        let vKey: CGKeyCode = 9
-        let down = CGEvent(keyboardEventSource: source, virtualKey: vKey, keyDown: true)
-        let up = CGEvent(keyboardEventSource: source, virtualKey: vKey, keyDown: false)
-        down?.flags = .maskCommand
-        up?.flags = .maskCommand
-        down?.post(tap: .cghidEventTap)
-        up?.post(tap: .cghidEventTap)
+        press(9, modifier: .command)  // Command-V
 
         // Put the previous clipboard back, unless something else changed it meanwhile.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {

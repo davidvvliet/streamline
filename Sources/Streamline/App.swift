@@ -102,6 +102,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let transcriber = Transcriber()
     private let recorder = Recorder()
     private let hotkey = Hotkey()
+    private let micLever = MicLever()
+    /// A transcription is on its way to being pasted; a send pressed meanwhile waits for it.
+    private var transcribing = false
+    private var sendAfterPaste = false
     private let pill = Pill()
     private var statusItem: NSStatusItem!
     private var window: NSWindow?
@@ -117,6 +121,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hotkey.onStop = { [weak self] in self?.stop() }
         hotkey.onCancel = { [weak self] in self?.cancel() }
         hotkey.install()
+
+        // The FX Mic's lever is a talk key and its orange button sends what was dictated.
+        micLever.onDown = { [weak self] in self?.start() }
+        micLever.onUp = { [weak self] in self?.stop() }
+        micLever.onSend = { [weak self] in self?.send() }
+        micLever.onNext = { [weak self] in self?.nextPane() }
+        micLever.onClear = { [weak self] in self?.clearLine() }
+        micLever.start()
 
         recorder.onLevel = { [weak self] level in
             DispatchQueue.main.async { self?.pill.push(level: level) }
@@ -184,9 +196,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let duration = Double(samples.count) / 16_000
         guard duration > 0.3 else { pill.hide(); return }
         pill.show(.transcribing)
+        transcribing = true
         let replacements = store.replacements.map { (spoken: $0.spoken, written: $0.written) }
         let app = targetApp
         Task {
+            defer { transcribing = false; sendAfterPaste = false }
             do {
                 let raw = try await transcriber.transcribe(samples)
                 let text = Cleaner.clean(raw, replacements: replacements)
@@ -198,6 +212,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 if AXIsProcessTrusted() {
                     Paster.paste(text + " ")
                     pill.hide()
+                    if sendAfterPaste {
+                        // Give the app a moment to take the paste before Return follows it.
+                        try? await Task.sleep(nanoseconds: 250_000_000)
+                        Paster.pressReturn()
+                    }
                 } else {
                     // macOS blocks the simulated paste without Accessibility access.
                     NSPasteboard.general.clearContents()
@@ -207,6 +226,51 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             } catch {
                 pill.show(.message("Transcription failed"), hideAfter: 2)
             }
+        }
+    }
+
+    /// The send button: press Return in the front app. If dictation is still being recorded or
+    /// transcribed, finish that first and send once the text has landed.
+    private func send() {
+        Paster.log("orange: send (recording \(state.recording), transcribing \(transcribing))")
+        guard AXIsProcessTrusted() else {
+            pill.show(.message("No access to send"), hideAfter: 2)
+            return
+        }
+        if state.recording {
+            sendAfterPaste = true
+            stop()
+        } else if transcribing {
+            sendAfterPaste = true
+        } else {
+            Paster.pressReturn()
+        }
+    }
+
+    /// The white button: clear the line being typed. Terminals do not act on Command-Delete unless
+    /// they have been set up to, so there it is Control-U, the terminal's own "clear line";
+    /// everywhere else it is Command-Delete.
+    private func clearLine() {
+        Paster.log("white: clear line")
+        guard AXIsProcessTrusted() else { return }
+        let terminals = ["com.googlecode.iterm2", "com.apple.Terminal", "dev.warp.Warp-Stable", "com.mitchellh.ghostty"]
+        if terminals.contains(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "") {
+            Paster.press(32, modifier: .control)
+        } else {
+            Paster.press(51, modifier: .command)
+        }
+    }
+
+    /// The grey button: step to the next pane in iTerm (Command-]), so parallel sessions can be
+    /// walked through without the mouse. From any other app it brings iTerm to the front.
+    private func nextPane() {
+        Paster.log("grey: next pane")
+        let iterm = "com.googlecode.iterm2"
+        if NSWorkspace.shared.frontmostApplication?.bundleIdentifier == iterm {
+            guard AXIsProcessTrusted() else { return }
+            Paster.press(30, modifier: .command)
+        } else {
+            NSRunningApplication.runningApplications(withBundleIdentifier: iterm).first?.activate()
         }
     }
 
