@@ -1,3 +1,4 @@
+import AppKit
 import CoreAudio
 import Foundation
 
@@ -19,9 +20,12 @@ final class MicGate {
     /// Asked before the gate takes the microphone, so it never cuts off a dictation in progress.
     var mayEngage: () -> Bool = { true }
 
-    /// Apps whose voice session is gated, by bundle-identifier prefix.
-    /// Change with: defaults write local.streamline.app gateApps -array com.openai.sky
+    /// Skydive never opens the microphone itself: it takes its audio through macOS's screen
+    /// capture service (replayd), the same stream that gives it the screen. So a session is
+    /// "the capture service is taking microphone input while Skydive is running".
+    /// Change with: defaults write local.streamline.app gateApps -array <bundle id prefix>
     private let apps: [String]
+    private let owner = "com.openai.sky"
     private let defaults = UserDefaults.standard
     private let enabledKey = "pushToTalk"
     private let heldKey = "gateHeld"  // device UID -> volume before the gate (-1: muted by switch)
@@ -42,7 +46,7 @@ final class MicGate {
     }
 
     init() {
-        apps = defaults.stringArray(forKey: "gateApps") ?? ["com.openai.sky"]
+        apps = defaults.stringArray(forKey: "gateApps") ?? ["com.apple.replayd", "com.openai.sky"]
         restoreLeftovers()
         refresh()
     }
@@ -94,14 +98,14 @@ final class MicGate {
 
     private func poll() {
         let listening = Self.listeners()
-        // A trail of which OpenAI processes take the microphone, for telling a Skydive session
-        // from an ordinary voice chat.
-        let names = Set(listening.map(\.bundle).filter { $0.hasPrefix("com.openai") })
+        // A trail of who takes the microphone, for checking the detection against real sessions.
+        let names = Set(listening.map(\.bundle).filter { $0.hasPrefix("com.openai") || $0 == "com.apple.replayd" })
         if names != heard {
-            Paster.log("gate: microphone in use by \(names.sorted().joined(separator: ", ").isEmpty ? "no OpenAI app" : names.sorted().joined(separator: ", "))")
+            Paster.log("gate: microphone in use by \(names.sorted().joined(separator: ", ").isEmpty ? "nobody" : names.sorted().joined(separator: ", "))")
             heard = names
         }
-        let session = listening.filter { l in apps.contains { l.bundle.hasPrefix($0) } }
+        let ownerRunning = NSWorkspace.shared.runningApplications.contains { ($0.bundleIdentifier ?? "").hasPrefix(owner) }
+        let session = ownerRunning ? listening.filter { l in apps.contains { l.bundle.hasPrefix($0) } } : []
         if session.isEmpty {
             misses += 1
             if state != .idle, misses >= 3 { disengage() }
