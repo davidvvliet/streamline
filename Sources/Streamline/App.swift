@@ -103,6 +103,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let recorder = Recorder()
     private let hotkey = Hotkey()
     private let micLever = MicLever()
+    private let gate = MicGate()
+    private var gateItem: NSMenuItem?
+    private var termSource: DispatchSourceSignal?
     /// A transcription is on its way to being pasted; a send pressed meanwhile waits for it.
     private var transcribing = false
     private var sendAfterPaste = false
@@ -123,8 +126,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hotkey.install()
 
         // The FX Mic's lever is a talk key and its orange button sends what was dictated.
-        micLever.onDown = { [weak self] in self?.start() }
-        micLever.onUp = { [weak self] in self?.stop() }
+        // While a Skydive voice session is live (and the option is on) the lever opens the
+        // microphone for that session instead of dictating.
+        micLever.onDown = { [weak self] in
+            guard let self else { return }
+            if !self.gate.press() { self.start() }
+        }
+        micLever.onUp = { [weak self] in
+            self?.gate.release()
+            self?.stop()
+        }
+        micLever.onConnection = { [weak self] connected in self?.gate.leverConnection(connected) }
+        gate.mayEngage = { [weak self] in !(self?.state.recording ?? false) && !(self?.transcribing ?? false) }
+        gate.onChange = { [weak self] new in self?.gateChanged(new) }
+        // Quitting by signal (a reinstall does this) must still give the microphone back.
+        signal(SIGTERM, SIG_IGN)
+        let term = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
+        term.setEventHandler { [weak self] in
+            self?.gate.shutdown()
+            exit(0)
+        }
+        term.resume()
+        termSource = term
         micLever.onSend = { [weak self] in self?.send() }
         micLever.onNext = { [weak self] in self?.nextPane() }
         micLever.onClear = { [weak self] in self?.clearLine() }
@@ -156,6 +179,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         showDashboard()
     }
 
+    func applicationWillTerminate(_ notification: Notification) {
+        gate.shutdown()
+    }
+
+    private func gateChanged(_ new: MicGate.State) {
+        switch new {
+        case .muted:
+            pill.show(.message("Skydive · hold lever to talk"), hideAfter: 2.5)
+            setIcon("mic.slash")
+        case .open:
+            pill.show(.message("Mic live"))
+            setIcon("mic.fill")
+        case .idle:
+            pill.hide()
+            setIcon("asterisk")
+        }
+    }
+
+    private func setIcon(_ name: String) {
+        statusItem.button?.image = NSImage(systemSymbolName: name, accessibilityDescription: "Streamline")
+    }
+
+    @objc private func toggleGate() {
+        gate.enabled.toggle()
+        gateItem?.state = gate.enabled ? .on : .off
+    }
+
     private func checkPermissions() {
         let trusted = AXIsProcessTrusted()
         if trusted, !state.accessibility { hotkey.install() }  // monitors only deliver once trusted
@@ -167,6 +217,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func start() {
         guard !state.recording else { return }
+        guard gate.state == .idle else {
+            // The microphone is held muted for the voice session: a recording would be silence.
+            pill.show(.message("Mic held for Skydive"), hideAfter: 1.6)
+            return
+        }
         guard state.model == .ready else {
             pill.show(.message(state.model == .loading ? "Model still loading" : "Model failed"), hideAfter: 1.6)
             return
@@ -289,6 +344,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem.button?.image = NSImage(systemSymbolName: "asterisk", accessibilityDescription: "Streamline")
         let menu = NSMenu()
         menu.addItem(withTitle: "Open Dashboard", action: #selector(showDashboard), keyEquivalent: "d").target = self
+        let item = menu.addItem(withTitle: "Push-to-Talk for Skydive", action: #selector(toggleGate), keyEquivalent: "")
+        item.target = self
+        item.state = gate.enabled ? .on : .off
+        gateItem = item
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit Streamline", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         statusItem.menu = menu
